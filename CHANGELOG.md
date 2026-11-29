@@ -10,6 +10,37 @@ this project adheres to
 
 ### Added
 
+- Add typed constants for the three authorized function types, with
+  round-tripping to and from the SDK's enum, so callers can branch on a function
+  type without reaching into the generated XDR names. An unrecognised value
+  returns the existing unsupported-function-type error rather than a zero value.
+  (#674)
+
+- Add `IsFullySigned`, which reports whether every node of an entry that needs a
+  signature has one, at every delegate depth. A source-account entry is reported
+  as not requiring a signature rather than as unsigned, and an empty `ScvVec`
+  counts as unsigned, matching `Inspect`. (#675)
+
+- The verification service's health response now reports the library version and
+  build commit, so an operator can tell what is actually running rather than
+  inferring it from the deployed image tag. (#677)
+- Add `CheckBatchNonces`, which refuses a batch where one address reuses a
+  nonce. `AuthorizeAll` runs it before any signer is called, so a hardware
+  wallet is never asked to approve a batch the host would reject on chain.
+  (#312)
+
+- Add offline account-policy evaluation: `EvaluateAccountPolicy` reports a
+  `PolicyEvalResult` with `PolicyViolation` entries for an entry against an
+  `AccountPolicy`, with `RequiredSigner` as a built-in policy. (#314)
+
+- Add the `VersionedSigner` interface, which reports the key version behind each
+  signature so a mid-batch key rotation is detected and refused rather than
+  producing a batch signed by two different keys. `Address` is unchanged by
+  rotation: it identifies the account, not the key material. (#328)
+
+- Cover authorization entries spread across a multi-operation transaction in the
+  envelope tests. (#311)
+
 - Publish `@soroauth/node` from a version tag with a prebuilt bindings pair for
   `linux-x64`, `linux-arm64`, `darwin-x64` and `darwin-arm64`, so `npm install`
   no longer needs a Go toolchain. Publishing is tag-gated and carries npm
