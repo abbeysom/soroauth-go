@@ -29,6 +29,16 @@ this project adheres to
 
 ### Added
 
+- Add `EntryInfo.SigningStatus`, which reports from `Inspect`'s report whether
+  every credential node of an entry, at every delegate depth, is signed
+  (`SigningComplete`), some node is not (`SigningIncomplete`), or the entry is a
+  source-account entry that needs no signature (`SigningNotRequired`). (#675)
+
+- Add `CredentialArm.String`, returning the arm's stable identifier, the same
+  value `Inspect` reports as `credential_type`. The arm constants are now
+  declared from the `CredentialType` constants so the two cannot drift, and an
+  unknown arm renders as `unknown("<value>")` rather than an empty string.
+  (#673)
 - Add `terraform/aws`, a Terraform module that deploys the verification service
   on AWS ECS Fargate inside a private VPC, with an internal-only load balancer
   and a read-only container root filesystem, plus a CI job that runs
