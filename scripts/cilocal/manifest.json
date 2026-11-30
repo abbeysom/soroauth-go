@@ -38,7 +38,8 @@
     "ci-pre-release.yml",
     "advisory-scanning.yml",
     "branch-protection-drift.yml",
-    "secret-scanning.yml"
+    "secret-scanning.yml",
+    "vulnerability-scan.yml"
   ],
   "plumbing": [
     "actions/checkout",
@@ -754,6 +755,9 @@
           "skip": "reads the report the skipped scan would have written"
         }
       }
+    },
+    "vulnerability-scan.yml/published-artifacts": {
+      "skip": "scans the published image, npm package and Go module, which only exist in their registries; it also files issues through the GitHub API"
     }
   }
 }

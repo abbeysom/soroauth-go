@@ -14,6 +14,16 @@
 //     an in-memory raw ed25519 seed.
 //   - passkeySignature: builds the {public_key, signature} ScVal a passkey
 //     wallet contract decodes, so an offline page needs no second XDR encoder.
+//     It takes the raw 64-byte low-S r || s pair.
+//   - passkeySignatureFromDER: the same, from the DER signature a WebAuthn
+//     assertion actually carries, so the DER parse and the low-S normalisation
+//     are not reimplemented in JavaScript.
+//   - inspect: the structural report (soroauth.EntryInfo) as JSON, so a page
+//     can describe an entry without a second XDR decoder.
+//   - analyze: the risk findings as JSON, for a UI that explains an entry
+//     before it is signed.
+//   - renderTree, renderInvocations: the ASCII delegate and invocation trees,
+//     rendered by the library so every target prints the same tree.
 //
 // Why this exists: passkey signing happens in the browser, and the browser
 // should derive the bytes it signs rather than trust a server to hand them
@@ -53,15 +63,25 @@ func main() {
 		js.FuncOf(writeSignature),
 		js.FuncOf(authorizeWithSeed),
 		js.FuncOf(passkeySignature),
+		js.FuncOf(passkeySignatureFromDER),
+		js.FuncOf(inspectEntry),
+		js.FuncOf(analyzeEntry),
+		js.FuncOf(renderTree),
+		js.FuncOf(renderInvocations),
 	}
 	bindings = functions
 
 	js.Global().Set("soroauth", js.ValueOf(map[string]any{
-		"preimage":          functions[0],
-		"payload":           functions[1],
-		"writeSignature":    functions[2],
-		"authorizeWithSeed": functions[3],
-		"passkeySignature":  functions[4],
+		"preimage":                functions[0],
+		"payload":                 functions[1],
+		"writeSignature":          functions[2],
+		"authorizeWithSeed":       functions[3],
+		"passkeySignature":        functions[4],
+		"passkeySignatureFromDER": functions[5],
+		"inspect":                 functions[6],
+		"analyze":                 functions[7],
+		"renderTree":              functions[8],
+		"renderInvocations":       functions[9],
 	}))
 
 	// Keep the program alive so the callbacks remain callable from JS.
@@ -135,6 +155,88 @@ func writeSignature(this js.Value, args []js.Value) any {
 		return fail(err)
 	}
 	return ok(map[string]any{"entryB64": encoded})
+}
+
+// inspect(entryB64) -> {ok, json} | {ok:false, error}
+//
+// json is the JSON encoding of soroauth.EntryInfo, produced by
+// wasmcore.Inspect so every target reports the library's own struct tags.
+func inspectEntry(this js.Value, args []js.Value) any {
+	if len(args) != 1 {
+		return fail(fmt.Errorf("soroauth: wasm: inspect expects 1 argument"))
+	}
+	encoded, err := wasmcore.Inspect(args[0].String())
+	if err != nil {
+		return fail(err)
+	}
+	return ok(map[string]any{"json": encoded})
+}
+
+// analyze(entryB64, currentLedger) -> {ok, json} | {ok:false, error}
+//
+// json is the JSON encoding of the finding slice. currentLedger, when
+// non-zero, enables the far-future expiration heuristic; the extension passes
+// the ledger it knows rather than letting the core guess.
+func analyzeEntry(this js.Value, args []js.Value) any {
+	if len(args) != 2 {
+		return fail(fmt.Errorf("soroauth: wasm: analyze expects 2 arguments"))
+	}
+	encoded, err := wasmcore.Analyze(args[0].String(), uint32(args[1].Int()))
+	if err != nil {
+		return fail(err)
+	}
+	return ok(map[string]any{"json": encoded})
+}
+
+// renderTree(entryB64, format) -> {ok, tree} | {ok:false, error}
+//
+// Only the "ascii" format exists; wasmcore.RenderTree refuses an unknown one
+// rather than silently rendering ascii.
+func renderTree(this js.Value, args []js.Value) any {
+	if len(args) != 2 {
+		return fail(fmt.Errorf("soroauth: wasm: renderTree expects 2 arguments"))
+	}
+	tree, err := wasmcore.RenderTree(args[0].String(), args[1].String())
+	if err != nil {
+		return fail(err)
+	}
+	return ok(map[string]any{"tree": tree})
+}
+
+// renderInvocations(entryB64) -> {ok, tree} | {ok:false, error}
+func renderInvocations(this js.Value, args []js.Value) any {
+	if len(args) != 1 {
+		return fail(fmt.Errorf("soroauth: wasm: renderInvocations expects 1 argument"))
+	}
+	tree, err := wasmcore.RenderInvocations(args[0].String())
+	if err != nil {
+		return fail(err)
+	}
+	return ok(map[string]any{"tree": tree})
+}
+
+// passkeySignatureFromDER(publicKeyHex, signatureDerHex) ->
+//
+//	{ok, signatureScvalB64} | {ok:false, error}
+//
+// A WebAuthn assertion carries an uncompressed P-256 public key and a DER
+// signature, while the Soroban signature ScVal needs the fixed-width low-S
+// r || s form (CAP-71 / the account contract's __check_auth shape). A browser
+// holding an assertion calls this; a caller that already has the raw 64-byte
+// low-S pair calls passkeySignature.
+//
+// Converting in JavaScript would be a second implementation of the conversion,
+// and so would converting here: the body is wasmcore.PasskeySignatureFromDER,
+// which the WASI target and the native library share.
+func passkeySignatureFromDER(this js.Value, args []js.Value) any {
+	if len(args) != 2 {
+		return fail(fmt.Errorf("soroauth: wasm: passkeySignatureFromDER expects 2 arguments"))
+	}
+	encoded, err := wasmcore.PasskeySignatureFromDER(args[0].String(), args[1].String())
+	if err != nil {
+		return fail(err)
+	}
+	return ok(map[string]any{"signatureScvalB64": encoded})
 }
 
 // authorizeWithSeed(entryB64, validUntilLedger, networkPassphrase, seedHex,
