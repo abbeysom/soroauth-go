@@ -676,6 +676,11 @@
           "skip": "pushes the gh-pages branch"
         }
       }
+    },
+    "ci-adapters.yml/azurekv": {
+      "requires": [
+        "go"
+      ]
     }
   }
 }
