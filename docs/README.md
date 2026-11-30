@@ -66,20 +66,21 @@ navigation.
 
 ## Testing and evidence
 
-| Document                                                                 | Answers                                                                                             |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| [e2e/README](../e2e/README.md)                                           | What each live testnet scenario proves, and how the two-pass simulation flow works.                 |
-| [e2e/RESULTS](../e2e/RESULTS.md)                                         | The transaction hashes and observed credential arms from a real testnet run.                        |
-| [fuzzing](fuzzing.md)                                                    | How the fuzz targets run continuously, and how a crash becomes a committed regression seed.         |
-| [soak](soak.md)                                                          | The reported batch signing soak run: what each round asserts, and how its tolerances were measured. |
-| [parity](parity.md)                                                      | What agreement across implementations does and does not establish.                                  |
-| [rpc-fixtures](rpc-fixtures.md)                                          | How real RPC request/response pairs are recorded, scrubbed and replayed offline.                    |
-| [differential fuzzing](../testdata/differential/README.md)               | How random entries are checked across the Go, JS and Python implementations.                        |
-| [frozen divergences](../testdata/differential/regressions/README.md)     | The regression corpus of cases the implementations once disagreed on.                               |
-| [frozen vectors](../testdata/frozen/README.md)                           | The cross-version frozen vector set that must never be regenerated.                                 |
-| [wasm parity regressions](../testdata/wasm-parity/regressions/README.md) | The regression corpus replayed against the js/wasm signing core.                                    |
-| [Python parity](../testdata/parity-python/README.md)                     | How the vectors are recomputed with the Python `stellar-sdk`.                                       |
-| [Rust parity](../testdata/parity-rust/README.md)                         | How the vectors are recomputed with the `stellar-xdr` crate the host itself uses.                   |
+| Document                                                                 | Answers                                                                                                |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| [e2e/README](../e2e/README.md)                                           | What each live testnet scenario proves, and how the two-pass simulation flow works.                    |
+| [e2e/RESULTS](../e2e/RESULTS.md)                                         | The transaction hashes and observed credential arms from a real testnet run.                           |
+| [fuzzing](fuzzing.md)                                                    | How the fuzz targets run continuously, and how a crash becomes a committed regression seed.            |
+| [vulnerability-scanning](vulnerability-scanning.md)                      | Which published artifacts are scanned on a schedule, and what happens on a finding or a scanner error. |
+| [soak](soak.md)                                                          | The reported batch signing soak run: what each round asserts, and how its tolerances were measured.    |
+| [parity](parity.md)                                                      | What agreement across implementations does and does not establish.                                     |
+| [rpc-fixtures](rpc-fixtures.md)                                          | How real RPC request/response pairs are recorded, scrubbed and replayed offline.                       |
+| [differential fuzzing](../testdata/differential/README.md)               | How random entries are checked across the Go, JS and Python implementations.                           |
+| [frozen divergences](../testdata/differential/regressions/README.md)     | The regression corpus of cases the implementations once disagreed on.                                  |
+| [frozen vectors](../testdata/frozen/README.md)                           | The cross-version frozen vector set that must never be regenerated.                                    |
+| [wasm parity regressions](../testdata/wasm-parity/regressions/README.md) | The regression corpus replayed against the js/wasm signing core.                                       |
+| [Python parity](../testdata/parity-python/README.md)                     | How the vectors are recomputed with the Python `stellar-sdk`.                                          |
+| [Rust parity](../testdata/parity-rust/README.md)                         | How the vectors are recomputed with the `stellar-xdr` crate the host itself uses.                      |
 
 ## Sub-project docs
 

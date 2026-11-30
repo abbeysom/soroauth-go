@@ -41,6 +41,7 @@
     "secret-scanning.yml": "advisory scan over full history; reports findings and is not a required check",
     "terraform.yml": "path-filtered PR workflow; excluded from always-on PR budget by design",
     "verify-release.yml": "manual release verification workflow; not a PR gate",
+    "vulnerability-scan.yml": "scheduled/manual workflow; scans artifacts already published to their registries and does not gate PRs",
     "wallet-conformance.yml": "scheduled/manual weekly wallet conformance run; reports drift and does not gate PRs"
   }
 }

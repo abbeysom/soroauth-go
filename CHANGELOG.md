@@ -128,6 +128,14 @@ this project adheres to
   `bindings/`, `examples/`, `integrations/`, `mutation/`, `server/` and
   `testdata/` are covered. The job distinguishes a scanner fault from a finding
   and refuses to report a clean scan when no report was written. (#630)
+- Record every verification and risk decision the verification service makes as
+  a structured audit record, so an operator can reconstruct what was decided and
+  why. No entry, signature or secret is written to the record. (#553)
+- Add streaming batch signing over gRPC, with a per-item result so a caller
+  learns which entries succeeded rather than only that the batch failed. (#555)
+- Complete the browser extension's passkey flow, so the extension signs the same
+  entry it has explained rather than stopping at the explanation. (#556)
+- Scan published artifacts for known vulnerabilities on a schedule. (#563)
 - Add a golden vector whose credential address is a `C…` contract,
   `v2_contract_address_testnet`, and point the browser passkey example's offline
   test at it. Every other vector names a classic `G…` account, and the host

@@ -14,6 +14,7 @@ import (
 	"crypto/elliptic"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -166,34 +167,150 @@ func AuthorizeWithSeed(entryB64 string, validUntilLedger uint32, networkPassphra
 // library uses, so an offline page can produce it without linking the Stellar
 // SDK or carrying a second XDR encoder that could drift.
 func PasskeySignature(publicKeyHex, signatureHex string) (string, error) {
-	publicBytes, err := hex.DecodeString(strings.TrimSpace(publicKeyHex))
+	publicKey, err := passkeyPublicKey(publicKeyHex)
 	if err != nil {
-		return "", fmt.Errorf("soroauth: wasm: decoding public key: %w", err)
+		return "", err
 	}
 	signatureBytes, err := hex.DecodeString(strings.TrimSpace(signatureHex))
 	if err != nil {
 		return "", fmt.Errorf("soroauth: wasm: decoding signature: %w", err)
 	}
-	if len(publicBytes) != 65 || publicBytes[0] != 0x04 {
-		return "", fmt.Errorf("soroauth: wasm: public key must be 65-byte uncompressed SEC1, got %d bytes", len(publicBytes))
-	}
-	x, y := elliptic.Unmarshal(elliptic.P256(), publicBytes)
-	if x == nil || y == nil {
-		return "", fmt.Errorf("soroauth: wasm: public key is not a valid P-256 point")
-	}
-	value, err := soroauth.Secp256r1SignatureScVal(&ecdsa.PublicKey{
-		Curve: elliptic.P256(),
-		X:     x,
-		Y:     y,
-	}, signatureBytes)
+	value, err := soroauth.Secp256r1SignatureScVal(publicKey, signatureBytes)
 	if err != nil {
 		return "", err
 	}
+	return encodeScVal(value)
+}
+
+// PasskeySignatureFromDER is PasskeySignature for a DER-encoded ECDSA
+// signature instead of a raw low-S r||s pair. A WebAuthn assertion's
+// `response.signature` is DER (RFC 5480 / SEC1), and its s value may be the
+// high-S form, so a caller holding a browser assertion wants this entry point
+// and not PasskeySignature.
+//
+// The DER parse and the low-S normalisation both happen in
+// soroauth.Secp256r1SignatureScValFromDER, the same function the native
+// library uses. Doing them here, or in JavaScript, would be the second
+// implementation of signing bytes that this package exists to prevent.
+func PasskeySignatureFromDER(publicKeyHex, signatureDERHex string) (string, error) {
+	publicKey, err := passkeyPublicKey(publicKeyHex)
+	if err != nil {
+		return "", err
+	}
+	derBytes, err := hex.DecodeString(strings.TrimSpace(signatureDERHex))
+	if err != nil {
+		return "", fmt.Errorf("soroauth: wasm: decoding DER signature: %w", err)
+	}
+	value, err := soroauth.Secp256r1SignatureScValFromDER(publicKey, derBytes)
+	if err != nil {
+		return "", err
+	}
+	return encodeScVal(value)
+}
+
+// passkeyPublicKey parses an uncompressed SEC1 P-256 public key from hex. Both
+// passkey entry points take the key the same way, so they share this.
+func passkeyPublicKey(publicKeyHex string) (*ecdsa.PublicKey, error) {
+	publicBytes, err := hex.DecodeString(strings.TrimSpace(publicKeyHex))
+	if err != nil {
+		return nil, fmt.Errorf("soroauth: wasm: decoding public key: %w", err)
+	}
+	if len(publicBytes) != 65 || publicBytes[0] != 0x04 {
+		return nil, fmt.Errorf("soroauth: wasm: public key must be 65-byte uncompressed SEC1, got %d bytes", len(publicBytes))
+	}
+	x, y := elliptic.Unmarshal(elliptic.P256(), publicBytes)
+	if x == nil || y == nil {
+		return nil, fmt.Errorf("soroauth: wasm: public key is not a valid P-256 point")
+	}
+	return &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}, nil
+}
+
+// encodeScVal marshals a signature ScVal to the base64 XDR both passkey entry
+// points return.
+func encodeScVal(value xdr.ScVal) (string, error) {
 	raw, err := value.MarshalBinary()
 	if err != nil {
 		return "", fmt.Errorf("soroauth: wasm: marshalling signature scval: %w", err)
 	}
 	return base64.StdEncoding.EncodeToString(raw), nil
+}
+
+// Inspect returns the JSON encoding of soroauth.Inspect's EntryInfo for a
+// base64 XDR entry.
+//
+// The report is returned as JSON rather than as a hand-built object per target
+// so every binding reports exactly the library's struct tags and none of them
+// can describe an entry differently from the native library.
+func Inspect(entryB64 string) (string, error) {
+	entry, err := decodeEntry(entryB64)
+	if err != nil {
+		return "", err
+	}
+	info, err := soroauth.Inspect(entry)
+	if err != nil {
+		return "", err
+	}
+	encoded, err := json.Marshal(info)
+	if err != nil {
+		return "", fmt.Errorf("soroauth: wasm: encoding inspection: %w", err)
+	}
+	return string(encoded), nil
+}
+
+// Analyze returns the JSON encoding of the risk findings for a base64 XDR
+// entry. A non-zero currentLedger enables the far-future expiration
+// heuristic; a caller passes the ledger it knows rather than letting the core
+// guess one.
+//
+// A nil finding slice is encoded as [] rather than null, so a caller never has
+// to distinguish "no findings" from "no answer".
+func Analyze(entryB64 string, currentLedger uint32) (string, error) {
+	entry, err := decodeEntry(entryB64)
+	if err != nil {
+		return "", err
+	}
+	cfg := soroauth.DefaultRiskConfig()
+	cfg.CurrentLedger = currentLedger
+	findings, err := soroauth.Analyze(entry, &cfg)
+	if err != nil {
+		return "", err
+	}
+	if findings == nil {
+		findings = []soroauth.Finding{}
+	}
+	encoded, err := json.Marshal(findings)
+	if err != nil {
+		return "", fmt.Errorf("soroauth: wasm: encoding findings: %w", err)
+	}
+	return string(encoded), nil
+}
+
+// RenderTree returns the ASCII delegate tree for a base64 XDR entry. Only the
+// "ascii" format exists; an unknown format is refused rather than silently
+// rendered as ascii, so a caller cannot believe it asked for one thing and got
+// another.
+func RenderTree(entryB64, format string) (string, error) {
+	if format != "ascii" {
+		return "", fmt.Errorf("soroauth: wasm: renderTree: unknown format %q", format)
+	}
+	entry, err := decodeEntry(entryB64)
+	if err != nil {
+		return "", err
+	}
+	info, err := soroauth.Inspect(entry)
+	if err != nil {
+		return "", err
+	}
+	return soroauth.DelegateTreeASCII(info), nil
+}
+
+// RenderInvocations returns the ASCII invocation tree for a base64 XDR entry.
+func RenderInvocations(entryB64 string) (string, error) {
+	entry, err := decodeEntry(entryB64)
+	if err != nil {
+		return "", err
+	}
+	return soroauth.InvocationTreeASCII(entry.RootInvocation)
 }
 
 // decodeEntry parses a base64 XDR SorobanAuthorizationEntry through the
