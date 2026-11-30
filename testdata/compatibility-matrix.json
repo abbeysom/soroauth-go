@@ -4,20 +4,20 @@
     "toolchain": ""
   },
   "go-stellar-sdk": {
-    "resolved": "v0.7.3"
+    "resolved": "v0.9.0"
   },
   "protocol": {
-    "SourceAccount": 20,
-    "Address": 20,
-    "AddressV2": 27,
-    "AddressWithDelegates": 27
+    "address": 20,
+    "address_v2": 27,
+    "address_with_delegates": 27,
+    "source_account": 20
   },
   "bindings": {
-    "node": "0.0.0",
+    "node": "0.1.0",
     "rust": "0.1.0",
     "python": "0.1.0",
     "jvm": "unknown",
-    "wasm-ts": "0.0.0"
+    "wasm-ts": "0.1.0"
   },
   "supportLevels": {
     "go": "tested",
